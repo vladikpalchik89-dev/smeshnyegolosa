@@ -6500,6 +6500,108 @@ private String matchGiftKey(String rawName) {
     return null;
 }
 
+private int importFolderGifsFromMediaStore() {
+    Uri collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+
+    String[] projection = {
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.MIME_TYPE
+    };
+
+    String selection;
+    String[] args;
+
+    if (Build.VERSION.SDK_INT >= 29) {
+        selection = MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?"
+                + " AND " + MediaStore.Images.Media.MIME_TYPE + " = ?";
+        args = new String[]{"Download/SmeshnyeGolosa/%", "image/gif"};
+    } else {
+        selection = MediaStore.Images.Media.DATA + " LIKE ?"
+                + " AND " + MediaStore.Images.Media.MIME_TYPE + " = ?";
+        args = new String[]{"%/Download/SmeshnyeGolosa/%", "image/gif"};
+    }
+
+    File dir = new File(getFilesDir(), "animations");
+    if (!dir.exists() && !dir.mkdirs()) {
+        return 0;
+    }
+
+    int added = 0;
+
+    try (android.database.Cursor cursor =
+                 getContentResolver().query(
+                         collection,
+                         projection,
+                         selection,
+                         args,
+                         null)) {
+
+        if (cursor == null) return 0;
+
+        while (cursor.moveToNext()) {
+            long id = cursor.getLong(0);
+            String name = cursor.getString(1);
+            String mime = cursor.getString(2);
+
+            if (name == null) continue;
+
+            String lower = name.toLowerCase(Locale.ROOT);
+
+            if (!"image/gif".equalsIgnoreCase(mime)
+                    && !lower.endsWith(".gif")) {
+                continue;
+            }
+
+            String giftKey = matchGiftKey(name);
+
+            if (giftKey == null) continue;
+
+            String prefKey = "animation_gift_" + giftKey;
+
+            if (!prefs.getString(prefKey, "").isEmpty()) {
+                continue;
+            }
+
+            Uri uri = ContentUris.withAppendedId(collection, id);
+            File target = new File(dir, giftKey + ".gif");
+
+            try (java.io.InputStream input =
+                         getContentResolver().openInputStream(uri);
+                 java.io.OutputStream output =
+                         new java.io.FileOutputStream(target)) {
+
+                if (input == null) {
+                    // noinspection ResultOfMethodCallIgnored
+                    target.delete();
+                    continue;
+                }
+
+                byte[] buffer = new byte[8192];
+                int read;
+
+                while ((read = input.read(buffer)) > 0) {
+                    output.write(buffer, 0, read);
+                }
+            } catch (Exception error) {
+                // noinspection ResultOfMethodCallIgnored
+                target.delete();
+                continue;
+            }
+
+            prefs.edit()
+                    .putString(prefKey, Uri.fromFile(target).toString())
+                    .apply();
+
+            autoAssignedCount++;
+            added++;
+        }
+    } catch (Exception ignored) {
+    }
+
+    return added;
+}
+
 private int importFolderSoundsFromMediaStore() {
     SoundLibrary library = soundLibrary();
     java.util.HashSet<String> existing = new java.util.HashSet<>();
