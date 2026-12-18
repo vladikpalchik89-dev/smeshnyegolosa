@@ -2983,29 +2983,34 @@ private void openCommandDialogShell(
                             return;
                         }
 
-                        JSONArray commands = GameSettings.commands(prefs);
-                        JSONObject item = GameSettings.command(
-                                cmd, actionKey, argument);
-                        boolean replaced = false;
+                        try {
+                            JSONArray commands = GameSettings.commands(prefs);
+                            JSONObject item = GameSettings.command(
+                                    cmd, actionKey, argument);
+                            boolean replaced = false;
 
-                        for (int i = 0; i < commands.length(); i++) {
-                            JSONObject current = commands.optJSONObject(i);
+                            for (int i = 0; i < commands.length(); i++) {
+                                JSONObject current = commands.optJSONObject(i);
 
-                            if (current != null
-                                    && cmd.equals(GameKit.normalizeCommand(
-                                            current.optString("cmd", "")))) {
-                                commands.put(i, item);
-                                replaced = true;
-                                break;
+                                if (current != null
+                                        && cmd.equals(GameKit.normalizeCommand(
+                                                current.optString("cmd", "")))) {
+                                    commands.put(i, item);
+                                    replaced = true;
+                                    break;
+                                }
                             }
-                        }
 
-                        if (!replaced) {
-                            commands.put(item);
-                        }
+                            if (!replaced) {
+                                commands.put(item);
+                            }
 
-                        GameSettings.saveCommands(prefs, commands);
-                        message("Команда сохранена: " + cmd);
+                            GameSettings.saveCommands(prefs, commands);
+                            message("Команда сохранена: " + cmd);
+                        } catch (Exception error) {
+                            message("Не удалось сохранить команду: "
+                                    + error.getMessage());
+                        }
                     })
             .setNegativeButton(MainActivity.this.getString(R.string.s_otmena),
                     null)
